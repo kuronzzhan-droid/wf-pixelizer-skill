@@ -11,6 +11,15 @@ import wf_pixel_engine as engine
 
 
 class GameExport(unittest.TestCase):
+    def test_center(self):
+        def info(x):
+            return engine.render_base(json.dumps({"meta": {"center_x": x}, "grid": [".xx"] * 6,
+                                                  "palette": {"x": "#223344"}}).encode())[1]
+        self.assertEqual(info(2)["center_x"], 2)
+        for invalid in (-1, 3, True, 1.5, None):
+            with self.assertRaisesRegex(ValueError, "center_x"):
+                info(invalid)
+
     def test_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sprite.json"

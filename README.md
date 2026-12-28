@@ -7,6 +7,8 @@ Adds native JSON base export and the beast_muzzle profile. Existing render defau
 python skills/wf-pixelizer/scripts/wf_pixel_engine.py export-bases --front front.json --back back.json --liedown down.json --out-dir bases
 ~~~
 
+可选整数 `meta.center_x` 指定原画布从 0 数起的身体中心列，导出到 manifest，供工坊对齐 x=128。省略时由工坊按裁后宽度居中。
+
 Omit --liedown if unavailable. Flat grids and semantic layers are decoded at 1×
 (up to 256×256), without trim, recoloring or automatic outlines. Draw final outlines in the JSON.
 Default --shadow none removes translucent black shadow pixels (alpha 1–199).
