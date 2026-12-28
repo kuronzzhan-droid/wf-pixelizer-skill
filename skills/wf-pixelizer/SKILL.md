@@ -5,6 +5,12 @@ description: Convert any character illustration, photo, or text description into
 
 # World Flipper Pixelizer (`wf-pixelizer`)
 
+**beast_muzzle exception** (meta.archetype): use the muzzle silhouette instead of
+the 7×3 human face and fixed eye spacing. Internal pure black contours, eyes at
+the head edge and ears above the crown are allowed. Size guidance includes ears.
+The human face and manual black contour restrictions below do not apply.
+
+
 Translate any character image or text description into an authentic **World Flipper** front-view chibi pixel sprite using **5-layer pure-content Palette+Grid JSON** and the bundled zero-dependency deterministic engine ([wf_pixel_engine.py](./scripts/wf_pixel_engine.py)).
 
 > **Hard Constraint**: Do **NOT** use diffusion or image-generation tools to draw the pixel sprite. Always author the structured 5-layer Palette+Grid JSON directly and render it deterministically with `scripts/wf_pixel_engine.py` for pixel-perfect grid alignment, authentic 4-neighbor `#000000` outlines, and clean `walk_front` animation.

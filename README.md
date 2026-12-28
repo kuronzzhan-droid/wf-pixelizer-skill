@@ -1,3 +1,20 @@
+# Game export fork of [fenxer/wf-pixelizer-skill](https://github.com/fenxer/wf-pixelizer-skill)
+
+Based on fenx's MIT engine at b1b07c9024c93987224b60edfd58fe24176a6893.
+Adds native JSON base export and the beast_muzzle profile. Existing render defaults are unchanged.
+
+~~~sh
+python skills/wf-pixelizer/scripts/wf_pixel_engine.py export-bases --front front.json --back back.json --liedown down.json --out-dir bases
+~~~
+
+Omit --liedown if unavailable. Flat grids and semantic layers are decoded at 1×
+(up to 256×256), without trim, recoloring or automatic outlines. Draw final outlines in the JSON.
+Default --shadow none removes translucent black shadow pixels (alpha 1–199).
+Use --shadow keep for exact RGBA including shadows. All inputs are checked before writing.
+manifest.json lists each PNG, width, height, baseline (exclusive bottom of visible pixels
+measured from the top), distinct visible RGBA colors, source byte SHA-256 and warnings.
+Set meta.archetype to beast_muzzle for the animal head guidance below.
+
 # WF-Pixelizer Skill
 
 <p align="center">

@@ -1,5 +1,11 @@
 # World Flipper Archetypes, Palette Rules & Troubleshooting
 
+**beast_muzzle exception** (meta.archetype): use the muzzle silhouette instead of
+the 7×3 human face and fixed eye spacing. Internal pure black contours, eyes at
+the head edge and ears above the crown are allowed. Size guidance includes ears.
+The human face and manual black contour restrictions below do not apply.
+
+
 Distilled from **490 official World Flipper `neutral` sprites** and **32 paired high-res illustration ↔ pixel sprite samples**.
 
 ---
