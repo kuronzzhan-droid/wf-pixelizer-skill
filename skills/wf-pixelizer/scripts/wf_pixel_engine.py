@@ -17,6 +17,8 @@ automatically invokes `render`.
 
 import argparse
 import colorsys
+import hashlib
+from pathlib import Path
 import io
 import json
 import math
@@ -45,6 +47,7 @@ ARCHETYPE_QC_BOUNDS = {
     "humanoid_wide_hair_hat": (12, 22, 12, 22, "12-22w x 12-22h (wide hair/hat)"),
     "humanoid_tall_or_armored": (11, 21, 12, 22, "11-21w x 12-22h (tall/armored)"),
     "humanoid_masked_or_mecha": (10, 20, 11, 21, "10-20w x 11-21h (masked/mecha)"),
+    "beast_muzzle": (11, 24, 9, 23, "11-24w x 9-23h (beast muzzle, ears included)"),
     "creature_non_human": (11, 24, 9, 23, "11-24w x 9-23h (creature/non-human)"),
 }
 
@@ -715,7 +718,7 @@ def validate_sprite_json(data: dict):
                     border_px += 1
                     if is_black_outline(px):
                         border_black += 1
-        if border_px >= 8 and (border_black / border_px) > 0.35:
+        if meta.get("archetype") != "beast_muzzle" and border_px >= 8 and (border_black / border_px) > 0.35:
             warnings.append(
                 f"5-layer sprite has {round(100 * border_black / border_px)}% near-black pixels on its outer boundary. "
                 "Do NOT manually draw outer #000000 outline in 5-layer mode — the engine adds it automatically!"
@@ -1734,9 +1737,72 @@ def cmd_ascii(args):
     print(render_ascii_preview(mat, use_ansi=not args.plain))
 
 
+def render_base(raw: bytes, shadow="none"):
+    """Decode original artwork without style processing, cropping or resampling."""
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+        if not isinstance(data, dict) or not isinstance(data.get("meta", {}), dict):
+            raise ValueError("JSON root and meta must be objects")
+        # Check dimensions before the layered validator allocates a canvas.
+        w, h = get_json_dimensions(data)
+        if not (1 <= w <= 256 and 1 <= h <= 256):
+            raise ValueError("Canvas must fit the 256 x 256 game frame")
+        meta = data.get("meta", {})
+        if "center_x" in meta and (type(meta["center_x"]) is not int or not 0 <= meta["center_x"] < w):
+            raise ValueError("meta.center_x must be a zero-based column inside the canvas")
+        report = validate_sprite_json(data)
+        if not report["ok"]:
+            raise ValueError(" ".join(report["errors"]))
+        mat = decode_to_matrix(data)
+    except (TypeError, AttributeError, IndexError, OverflowError, RecursionError) as exc:
+        raise ValueError(f"Invalid pixel JSON structure: {exc}") from None
+    if shadow not in ("none", "keep"):
+        raise ValueError("shadow must be none or keep")
+    if shadow == "none":
+        mat = [[None if is_semi_shadow(px) and px[:3] == (0, 0, 0) else px
+                for px in row] for row in mat]
+    visible = [(y, px) for y, row in enumerate(mat) for px in row if px and px[3]]
+    if not visible:
+        raise ValueError("No visible pixels after removing shadow")
+    return encode_matrix_to_png(mat), {
+        **({"center_x": meta["center_x"]} if "center_x" in meta else {}),
+        "width": w, "height": h, "baseline": max(y for y, _ in visible) + 1,
+        "colors": len({px for _, px in visible}), "sha256": hashlib.sha256(raw).hexdigest(),
+        "warnings": report["warnings"],
+    }
+
+
+def read_bases(front, back, liedown=None, shadow="none"):
+    bases = {}
+    for name, path in (("front", front), ("back", back), ("liedown", liedown)):
+        if name == "liedown" and path is None:
+            continue
+        try:
+            bases[name] = render_base(Path(path).read_bytes(), shadow)
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"{name} ({path}): {exc}") from None
+    return bases
+
+
+def cmd_export_bases(args):
+    try:
+        bases = read_bases(args.front, args.back, args.liedown, args.shadow)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {"shadow": args.shadow, "bases": {}}
+    for name, (png, info) in bases.items():
+        filename = name + ".png"
+        (args.out_dir / filename).write_bytes(png)
+        manifest["bases"][name] = {"file": filename, **info}
+    result = json.dumps(manifest, indent=2)
+    (args.out_dir / "manifest.json").write_text(result + "\n", encoding="utf-8")
+    print(result)
+
+
 def main():
     argv = sys.argv[1:]
-    known_cmds = {"render", "validate", "colors", "ascii", "-h", "--help"}
+    known_cmds = {"export-bases", "render", "validate", "colors", "ascii", "-h", "--help"}
     if argv and argv[0] not in known_cmds and not argv[0].startswith("-"):
         argv = ["render"] + argv
 
@@ -1744,6 +1810,14 @@ def main():
         description="Deterministic World Flipper Pixel Engine CLI (Zero-Dependency)."
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    export = sub.add_parser("export-bases", help="Export native game bases and manifest.json")
+    export.add_argument("--front", required=True)
+    export.add_argument("--back", required=True)
+    export.add_argument("--liedown")
+    export.add_argument("--shadow", choices=("none", "keep"), default="none")
+    export.add_argument("--out-dir", type=Path, default=Path("."))
+    export.set_defaults(func=cmd_export_bases)
 
     p_render = sub.add_parser("render", help="Post-process & render PNG, SVG, GIFs, and QA sheet")
     p_render.add_argument("input_json", help="Path to 5-layer or flat Palette+Grid JSON")
